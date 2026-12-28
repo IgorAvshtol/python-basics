@@ -12,3 +12,6 @@ class OllamaHTTPError(OllamaError):
 
 class OllamaRequestError(OllamaError):
     pass
+
+class OllamaResponseError(OllamaError):
+    pass

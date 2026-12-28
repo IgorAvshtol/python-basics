@@ -1,12 +1,14 @@
 from config import MODEL_NAME, TEMPERATURE, OLLAMA_URL, REQUEST_TIMEOUT
 import httpx
+from json import JSONDecodeError
 
 from exceptions import (
     OllamaConnectionError,
     OllamaTimeoutError,
     OllamaHTTPError,
-    OllamaRequestError,
+    OllamaRequestError, OllamaResponseError,
 )
+from schemas import ChatRequest, ModelOptions, Message, ChatResponse
 
 
 class OllamaClient:
@@ -32,35 +34,31 @@ class OllamaClient:
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.close()
 
-    def build_payload(self, question: str) -> dict:
-        return {
-            "model": self.model,
-            "messages": [
-                {
-                    "role": "user",
-                    "content": question,
-                },
+    def build_payload(self, question: str) -> ChatRequest:
+        return ChatRequest(
+            model=self.model,
+            messages=[
+                Message(role="user", content=question),
             ],
-            "options": {
-                "temperature": self.temperature,
-            },
-            "stream": False,
-        }
+            options=ModelOptions(temperature=self.temperature),
+            stream=False,
+        )
 
     def send_request(
         self,
         question: str,
-    ) -> dict:
+    ) -> ChatResponse:
 
         payload = self.build_payload(question)
 
         try:
             r = self._client.post(
                 self.url,
-                json=payload,
+                json=payload.model_dump(),
                 timeout=self.timeout,
             )
             r.raise_for_status()
+            result = ChatResponse.model_validate(r.json())
         except httpx.ConnectError as error:
             raise OllamaConnectionError(
                 "Не удалось подключиться к Ollama",
@@ -77,4 +75,8 @@ class OllamaClient:
             raise OllamaRequestError(
                 "Произошла сетевая ошибка",
             ) from error
-        return r.json()
+        except JSONDecodeError as error:
+            raise OllamaResponseError(
+                "Неверный формат",
+            ) from error
+        return result
