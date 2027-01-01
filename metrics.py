@@ -1,4 +1,4 @@
-from schemas import ChatResponse
+from schemas import ChatResponse, TicketAnalysis
 
 
 def print_response(results: list[ChatResponse]) -> None:
